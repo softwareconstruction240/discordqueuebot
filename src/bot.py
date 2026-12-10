@@ -128,7 +128,7 @@ class Bot(discord.Client):
             for joined_guild in self.guilds:
                 if joined_guild.voice_client:
                     await joined_guild.voice_client.disconnect()
-        except discord.DiscordException as e:
+        except (discord.DiscordException, AttributeError) as e:
             print(f"Voice disconnect error: {e}")
 
         self._player_task = None
