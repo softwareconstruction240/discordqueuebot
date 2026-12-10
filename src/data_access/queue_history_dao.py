@@ -1,6 +1,6 @@
 import csv
 import io
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import aiomysql
@@ -9,6 +9,8 @@ from aiomysql.cursors import DictCursor
 
 from data_access.db_manager import db_manager
 from records import QueueEntry
+
+DENVER_TZ = ZoneInfo("America/Denver")
 
 
 async def add_queue_history_item(queue_entry: QueueEntry, student_user: discord.User, ta: str) -> int:
@@ -151,13 +153,29 @@ async def set_all_as_finished() -> None:
             await cursor.execute("UPDATE queue_history SET time_finished = %s WHERE time_finished IS NULL", (datetime.now(UTC),))
     
 async def get_times_helped_today(user_id: int) -> int:
+    today = datetime.now(DENVER_TZ).date()
+    start_local = datetime.combine(today, time.min, tzinfo=DENVER_TZ)
+    end_local = datetime.combine(today + timedelta(days=1), time.min, tzinfo=DENVER_TZ)
+
+    # queue_history DATETIME values are stored as UTC without timezone metadata.
+    start_utc = start_local.astimezone(UTC).replace(tzinfo=None)
+    end_utc = end_local.astimezone(UTC).replace(tzinfo=None)
+
     async with db_manager.get_conn() as conn:
         conn: aiomysql.Connection
         async with conn.cursor(DictCursor) as cursor:
             cursor: DictCursor
-            await cursor.execute("SELECT COUNT(*) FROM queue_history WHERE student_discord_id = %s AND DATE(time_finished) = DATE(NOW()) AND is_passoff = 0", (user_id,))
+            await cursor.execute(
+                """SELECT COUNT(*) AS helped_count
+                FROM queue_history
+                WHERE student_discord_id = %s
+                    AND time_finished >= %s
+                    AND time_finished < %s
+                    AND is_passoff = 0""",
+                (user_id, start_utc, end_utc),
+            )
             row = await cursor.fetchone()
-            return int(row["COUNT(*)"]) if row else 0
+            return int(row["helped_count"]) if row else 0
 
 def _as_utc(time: datetime | None) -> datetime | None:
     if time is None:
@@ -170,4 +188,4 @@ def _as_utc(time: datetime | None) -> datetime | None:
 def _to_denver_time(time: datetime | None) -> datetime | None:
     if time is None:
         return None
-    return _as_utc(time).astimezone(ZoneInfo("America/Denver"))
+    return _as_utc(time).astimezone(DENVER_TZ)
