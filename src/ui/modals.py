@@ -16,6 +16,14 @@ from ui.helpers.constants import Channels, Messages, Roles
 from ui.helpers.discord_helpers import notify_next_if_changed, update_queue_messages
 from ui.helpers.queue_helpers import sanitize_details
 
+_WEEKDAYS = (
+    ("Monday", "MON"),
+    ("Tuesday", "TUE"),
+    ("Wednesday", "WED"),
+    ("Thursday", "THU"),
+    ("Friday", "FRI"),
+)
+
 
 class QueueRequestModal(discord.ui.Modal, title="Queue Request"):
     def __init__(self, default_name: str | None = None):
@@ -335,18 +343,26 @@ class EditQueueHoursModal(discord.ui.Modal, title="Edit Queue Hours"):
             await msg.delete(delay=Messages.SHORT_TIMEOUT)
 
 class EditMeetingHoursModal(discord.ui.Modal, title="Edit TA Meeting Hours"):
-    day = discord.ui.TextInput(label="Day of Meeting", placeholder="Mon/Tue/Wed/Thu/Fri", min_length=3, max_length=3, required=True)
+    day_label = discord.ui.Label(
+        text="Day of Meeting",
+        component=discord.ui.Select(
+            min_values=1,
+            max_values=1,
+            options=[discord.SelectOption(label=label, value=day) for label, day in _WEEKDAYS],
+        ),
+    )
     time = discord.ui.TextInput(label="Meeting Time (24-hour time)", placeholder="12:00", required=True, min_length=3, max_length=5)
 
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(thinking=True)
         try:
-            day = self.day.value.upper()
+            day_select: discord.ui.Select = self.day_label.component
+            day = day_select.values[0]
             hour, minute = [int(value) for value in self.time.value.split(":")]
             
-            if not (0 <= hour <= 23 and 0 <= minute <= 59 and day in ("MON", "TUE", "WED", "THU", "FRI")):
+            if not (0 <= hour <= 23 and 0 <= minute <= 59):
                 msg = await interaction.followup.send(
-                    "Day must be the first three letters of a weekday. Hour must be 0-23 and minute must be 0-59.",
+                    "Hour must be 0-23 and minute must be 0-59.",
                     ephemeral=True,
                     wait=True
                 )
@@ -356,8 +372,9 @@ class EditMeetingHoursModal(discord.ui.Modal, title="Edit TA Meeting Hours"):
             await set_ta_meeting(day, hour, minute)
             ta_id = await get_id(Roles.TA_ROLE, interaction.guild.id)
             ta_role = get(interaction.guild.roles, id=ta_id)
+            day_name = next(label for label, value in _WEEKDAYS if value == day)
             await interaction.followup.send(
-                f"{ta_role.mention} ANNOUNCEMENT: TA meeting time updated: {hour:02d}:{minute:02d}",
+                f"{ta_role.mention} ANNOUNCEMENT: TA meeting time updated: {day_name} at {hour:02d}:{minute:02d}",
                 ephemeral=False
             )
         except ValueError:
@@ -371,18 +388,26 @@ class EditMeetingHoursModal(discord.ui.Modal, title="Edit TA Meeting Hours"):
 
 
 class EditDevotionalTimeModal(discord.ui.Modal, title="Edit Devotional Time"):
-    day = discord.ui.TextInput(label="Day of Devotional", placeholder="Mon/Tue/Wed/Thu/Fri", min_length=3, max_length=3, required=True)
+    day_label = discord.ui.Label(
+        text="Day of Devotional",
+        component=discord.ui.Select(
+            min_values=1,
+            max_values=1,
+            options=[discord.SelectOption(label=label, value=day) for label, day in _WEEKDAYS],
+        ),
+    )
     time = discord.ui.TextInput(label="Devotional Time (24-hour time)", placeholder="11:00", required=True, min_length=3, max_length=5)
 
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(thinking=True)
         try:
-            day = self.day.value.upper()
+            day_select: discord.ui.Select = self.day_label.component
+            day = day_select.values[0]
             hour, minute = [int(value) for value in self.time.value.split(":")]
             
-            if not (0 <= hour <= 23 and 0 <= minute <= 59 and day in ("MON", "TUE", "WED", "THU", "FRI")):
+            if not (0 <= hour <= 23 and 0 <= minute <= 59):
                 msg = await interaction.followup.send(
-                    "Day must be the first three letters of a weekday. Hour must be 0-23 and minute must be 0-59.",
+                    "Hour must be 0-23 and minute must be 0-59.",
                     ephemeral=True,
                     wait=True
                 )
@@ -392,8 +417,9 @@ class EditDevotionalTimeModal(discord.ui.Modal, title="Edit Devotional Time"):
             await set_devotional_hours(day, hour, minute)
             ta_id = await get_id(Roles.TA_ROLE, interaction.guild.id)
             ta_role = get(interaction.guild.roles, id=ta_id)
+            day_name = next(label for label, value in _WEEKDAYS if value == day)
             await interaction.followup.send(
-                f"{ta_role.mention} ANNOUNCEMENT: Devotional time updated: {hour:02d}:{minute:02d}",
+                f"{ta_role.mention} ANNOUNCEMENT: Devotional time updated: {day_name} at {hour:02d}:{minute:02d}",
                 ephemeral=False
             )
         except ValueError:
