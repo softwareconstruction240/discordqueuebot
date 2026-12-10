@@ -229,7 +229,7 @@ class TAQueueControls3(discord.ui.ActionRow[discord.ui.LayoutView]):
             await return_to_online_ta_channel(interaction)
             await interaction.user.edit(mute=True)
             await response.resource.delete()
-        except discord.NotFound:
+        except discord.NotFound, AttributeError:
             # If the user is not in the voice channel, send a message telling them to rejoin.
             msg = await interaction.followup.send(f"Rejoin the {online_ta_vc.mention} channel!", ephemeral=True, wait=True)
             await msg.delete(delay=Messages.SHORT_TIMEOUT)

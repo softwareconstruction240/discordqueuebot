@@ -1,5 +1,3 @@
-from typing import Optional
-
 import discord
 from discord.utils import get
 
@@ -54,7 +52,7 @@ async def safe_dm_user(client: discord.Client, user_id: int, message: str) -> No
     try:
         user = await client.fetch_user(user_id)
         await user.send(message)
-    except discord.DiscordException as e:
+    except (discord.DiscordException, AttributeError) as e:
         print(e)
         return
     
@@ -84,7 +82,7 @@ async def move_to_breakout(interaction: discord.Interaction, entry: QueueEntry):
             in_person_channel = get(interaction.guild.voice_channels, id=channel_id)
             if ta.voice.channel.id not in [await get_id(breakout_name, interaction.guild.id) for breakout_name in Channels.BREAKOUT_NAMES]:
                 await ta.move_to(in_person_channel)
-        except discord.DiscordException:
+        except discord.DiscordException, AttributeError:
             await ta.send(f"Because you weren't in the Online TAs voice channel, you need to join the {in_person_channel.mention} channel manually. Please do so now.")
 
     else:
@@ -98,12 +96,12 @@ async def move_to_breakout(interaction: discord.Interaction, entry: QueueEntry):
         try:
             await ta.move_to(breakout_channel)
             await ta.edit(mute=False)
-        except discord.DiscordException:
+        except discord.DiscordException, AttributeError:
             await ta.send(f"Because you didn't join the Online TAs voice channel, you need to join {breakout_channel.mention} manually. Please do so now, the student is waiting.")
 
         try:
             await student.move_to(breakout_channel)
-        except discord.DiscordException:
+        except discord.DiscordException, AttributeError:
             await student.send(f"Because you didn't join the Waiting Room voice channel, you need to join {breakout_channel.mention} manually. Please do so now, the TA is waiting.")
 
 async def return_to_online_ta_channel(interaction: discord.Interaction):

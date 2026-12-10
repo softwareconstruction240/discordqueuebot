@@ -1,5 +1,4 @@
 from datetime import UTC, datetime, timedelta
-from typing import Optional
 
 import aiomysql
 from aiomysql.cursors import DictCursor
@@ -19,7 +18,7 @@ async def record_bot_issue(username: str, issue: str) -> None:
             )
 
 
-async def get_last_incident_info() -> tuple[Optional[str], Optional[int], Optional[str]]:
+async def get_last_incident_info() -> tuple[str | None, int | None, str | None]:
     """Get information for most recent bot issue. 
     Returns:
         A tuple of 3 elements containing the user who reported the issue, the number of days since the issue, and the issue description, in that order."""
